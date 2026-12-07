@@ -6,27 +6,34 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="robots" content="noindex">
 <title>📞 دستیار</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-body{margin:0;font:17px/1.6 Vazirmatn,Tahoma,sans-serif;background:#0f4d4a;color:#eef6f4;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 20px) 18px 24px;box-sizing:border-box;text-align:center}
-#call{width:150px;height:150px;border-radius:50%;border:0;font-size:58px;background:#1f8a5b;color:#fff;cursor:pointer}
-#call.on{background:#d4483b;animation:p 1.6s infinite}
-@keyframes p{0%{box-shadow:0 0 0 0 rgba(143,208,255,.55)}100%{box-shadow:0 0 0 30px rgba(143,208,255,0)}}
+:root{color-scheme:dark;--bg:#0f1a1e;--card:#162529;--ink:#e3efec;--mute:#93a8a3;--line:#26383d;--acc:#4fd1a5;--bad:#ff7a6b}
+body{margin:0;font:17px/1.6 Vazirmatn,Tahoma,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 56px) 18px 24px;box-sizing:border-box;text-align:center}
+h1{font-size:15px;font-weight:600;color:var(--mute);margin:0 0 22px}
+#call{width:150px;height:150px;border-radius:50%;border:0;font-size:58px;background:var(--acc);color:#08201a;cursor:pointer;box-shadow:0 0 0 10px rgba(79,209,165,.12)}
+#call.on{background:var(--bad);box-shadow:none;animation:p 1.6s infinite}
+@keyframes p{0%{box-shadow:0 0 0 0 rgba(255,122,107,.5)}100%{box-shadow:0 0 0 30px rgba(255,122,107,0)}}
+@media(prefers-reduced-motion:reduce){#call.on{animation:none}}
 #st{margin:18px 0 8px;font-weight:700;min-height:1.6em}
 .row{display:flex;gap:10px;justify-content:center;margin-bottom:10px}
-.row button{font:inherit;border-radius:12px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;padding:8px 14px;min-height:44px}
-.row button.on{background:#fff;color:#0f4d4a}
+.row button{font:inherit;font-size:15px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;min-height:44px}
+.row button.on{background:var(--acc);border-color:var(--acc);color:#08201a}
 video{width:min(320px,80vw);border-radius:12px;display:none;margin-bottom:10px}
 #log{max-width:560px;width:100%;text-align:right;font-size:15px;max-height:42vh;overflow:auto}
-#log p{margin:6px 0;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.08)}
-#log p.me{background:rgba(143,208,255,.2)}#log p.tool{background:rgba(31,138,91,.35);font-size:14px}
+#log p{margin:6px 0;padding:8px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+#log p.me{background:rgba(79,209,165,.12);border-color:rgba(79,209,165,.3)}#log p.tool{background:#173a33;border-color:#173a33;font-size:14px}
+#lang-sw{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:12px;z-index:9;font:600 14px Vazirmatn,Tahoma,sans-serif;color:var(--ink);background:rgba(11,20,23,.88);border:1px solid #2f454b;border-radius:10px;padding:6px 12px;min-height:38px;cursor:pointer}
+html[dir=ltr] #lang-sw{left:auto;right:12px}html[dir=ltr] #log{text-align:left}
 </style>
 </head>
 <body>
+<h1 id="ttl">دستیار علیرضا</h1>
 <button id="call" aria-label="شروع یا قطع تماس">📞</button>
 <div id="st">بزن تا وصل شیم</div>
 <div class="row"><button id="cam" aria-label="دوربین">📷 دوربین</button></div>
 <video id="v" playsinline muted></video>
-<div id="log"></div>
+<div id="log" data-notr></div>
 <script>
 const $=id=>document.getElementById(id);
 const CFG=window.__CFG||{};const H=new URLSearchParams(location.hash.slice(1));
@@ -40,7 +47,7 @@ function b64(buf){let s='';const b=new Uint8Array(buf);for(let i=0;i<b.length;i+
 const WK="class M extends AudioWorkletProcessor{constructor(){super();this.r=sampleRate/16000;this.a=[];this.p=0}process(i){const c=i[0]&&i[0][0];if(!c)return true;for(let n=0;n<c.length;n++){this.p+=1;if(this.p>=this.r){this.p-=this.r;const v=Math.max(-1,Math.min(1,c[n]));this.a.push(v<0?v*32768:v*32767)}}if(this.a.length>=1600){this.port.postMessage(Int16Array.from(this.a).buffer);this.a=[]}return true}}registerProcessor('m',M)";
 const DO={name:'do_task',description:'Run a request on his personal assistant bot: add/move/delete/tick Google Calendar items, show a day or week schedule, journal his thoughts, schedule WhatsApp/LINE/Telegram messages or calls to people, draft a new email (he confirms in Telegram), change bot settings. Returns the bot reply text.',parameters:{type:'OBJECT',properties:{request:{type:'STRING',description:'One clear Persian instruction with exact times, e.g. «فردا ساعت ۱۷:۰۰ باشگاه»، «برنامه‌ی امروز»، «ژورنال کن: ...»، «ساعت ۱۸:۰۰ به مامان تو واتساپ بگو دیر میام»'}},required:['request']}};
 const ASK={name:'ask_claude',description:'Hand deep work to Claude, his main AI agent who knows his projects (Land Rover/BECM, modeling, DJ, TikTok, trading, the bot) and his Claude chats and GitHub repos. Claude answers in a few minutes; the answer is read to him in this call when it arrives and also goes to Telegram.',parameters:{type:'OBJECT',properties:{question:{type:'STRING',description:'His request in Persian, complete and self-contained'},project:{type:'STRING',description:'Project, chat or repo he named to continue from, if any'}},required:['question']}};
-const SYS=j=>`You are the live voice assistant of ${j.name}. Speak Persian (Farsi) like a close, practical friend: short, direct, warm. Now: ${j.now}, Asia/Bangkok.
+const SYS=j=>`You are the live voice assistant of ${j.name}. ${(()=>{try{return localStorage.getItem('dastyar_lang')==='en'}catch(e){return false}})()?'He set the page to English: speak English with him unless he speaks Persian.':'Speak Persian (Farsi)'} like a close, practical friend: short, direct, warm. Now: ${j.now}, Asia/Bangkok.
 About him: ${j.about}
 When he asks you to DO something (calendar, ticking a task, journal, messages or calls to people at a time, a new email, settings, his schedule), call do_task with his request as one clear Persian instruction with exact times, then tell him the result in one short sentence. Never say something is done unless do_task returned it. Use Google Search for current facts (news, prices, weather, places). If he shows the camera, describe or diagnose what you see. You can translate live between Persian, English and Thai when he asks. ROUTING: When he says «تقویم» or asks about calendar, events, his schedule, Telegram tasks, journal or messages to people, use ONLY do_task, never ask_claude. Quick facts (prices, news, weather, places, simple questions) you answer yourself with Google Search and say the result out loud in a few short sentences. ONLY when he explicitly names Claude («از Claude بپرس …»، «تو Claude فلان پروژه/چت رو بگرد/ادامه بده»), call ask_claude (Claude costs his paid usage, so never call it on your own; otherwise answer yourself) with his full request and the project/chat name, then tell him: «دادمش به Claude، جوابش که اومد همین‌جا برات می‌خونم». When you receive a message that starts with [CLAUDE_ANSWER], that is Claude's reply: read it to him in natural spoken Persian, short and clear, summarize long parts, no lists.`;
 async function token(){const r=await fetch(U+'?a=live&k='+encodeURIComponent(K));const j=await r.json();if(!j.token)throw new Error(j.error||'توکن نگرفتم');return j}
@@ -87,5 +94,35 @@ function camOff(){clearInterval(camT);camT=null;try{cam&&cam.getTracks().forEach
 $('call').onclick=()=>{if(on){stop();return}start().catch(e=>{st('نشد: '+e.message);stop(true)})};
 $('cam').onclick=()=>camOnOff().catch(e=>st('دوربین: '+e.message));
 </script>
+<!--i18n--><script>(function(){
+var D={"📞 دستیار": "📞 Assistant", "دستیار علیرضا": "Alireza's assistant", "بزن تا وصل شیم": "Tap to connect", "📷 دوربین": "📷 Camera", "شروع یا قطع تماس": "Start or end the call", "دوربین": "Camera", "دوربین:": "Camera:", "توکن نگرفتم": "Couldn't get a token", "مدل صوتی Gemini پیدا نشد": "No Gemini voice model found", "Gemini وصل نشد": "Gemini didn't connect", "قطع شد": "Disconnected", "دارم انجامش میدم…": "Doing it…", "خطا در ارتباط با ربات:": "Error reaching the bot:", "وصلیم، حرف بزن 🎙": "Connected, talk 🎙", "گوگل تا یه دقیقه دیگه تماس رو قطع می‌کنه؛ بعدش دوباره بزن.": "Google will end the call within a minute; tap again after.", "لینک ناقصه. از ربات بخواه: «تماس با دستیار»": "Link incomplete. Ask the bot: «تماس با دستیار»", "دارم وصل میشم…": "Connecting…", "قطع کردی": "You hung up", "اول تماس رو وصل کن": "Connect the call first", "نشد:": "Failed:"},K='dastyar_lang',L='fa';try{L=localStorage.getItem(K)||'fa'}catch(e){}
+var keys=Object.keys(D).filter(function(k){return k.length>=4}).sort(function(a,b){return b.length-a.length});
+var P=/[؀-ۿ]/,O=new WeakMap(),A=['placeholder','title','aria-label'],busy=false,mo;
+function dig(o){return o.replace(/[۰-۹]/g,function(d){return d.charCodeAt(0)-0x6F0}).replace(/[٠-٩]/g,function(d){return d.charCodeAt(0)-0x660}).replace(/،/g,',').replace(/٪/g,'%').replace(/؛/g,';').replace(/؟/g,'?')}
+var W={'فروردین':'Farvardin','اردیبهشت':'Ordibehesht','خرداد':'Khordad','تیر':'Tir','مرداد':'Mordad','شهریور':'Shahrivar','مهر':'Mehr','آبان':'Aban','آذر':'Azar','دی':'Dey','بهمن':'Bahman','اسفند':'Esfand','ژانویه':'Jan','فوریه':'Feb','مارس':'Mar','آوریل':'Apr','مه':'May','ژوئن':'Jun','ژوئیه':'Jul','اوت':'Aug','سپتامبر':'Sep','اکتبر':'Oct','نوامبر':'Nov','دسامبر':'Dec','تا':'to','و':'and','از':'of','ساعت':'at'};
+var WR=new RegExp('(^|[^\\u0600-\\u06FF\\u200C])('+Object.keys(W).join('|')+')(?=[^\\u0600-\\u06FF\\u200C]|$)','g');
+function tr(s){var t=s.trim();if(!t||!P.test(t))return s;if(D[t]!=null)return dig(s.replace(t,D[t]));var o=s;for(var i=0;i<keys.length;i++)if(o.indexOf(keys[i])>=0)o=o.split(keys[i]).join(D[keys[i]]);o=o.replace(WR,function(m,a,w){return a+W[w]});return dig(o)}
+function skip(n){var p=n.parentNode;while(p&&p.nodeType===1){var t=p.tagName;if(t==='SCRIPT'||t==='STYLE'||t==='TEXTAREA'||p.id==='lang-sw'||p.hasAttribute('data-notr'))return true;p=p.parentNode}return false}
+function apply(){busy=true;try{
+ var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),n;
+ while(n=w.nextNode()){if(skip(n))continue;var o=O.get(n);
+  if(L==='en'){if(o==null||(n.nodeValue!==o.t&&n.nodeValue!==o.e)){o={t:n.nodeValue};O.set(n,o)}o.e=tr(o.t);if(n.nodeValue!==o.e)n.nodeValue=o.e}
+  else if(o!=null){if(n.nodeValue===o.e)n.nodeValue=o.t;O.delete(n)}}
+ document.querySelectorAll('[placeholder],[title],[aria-label]').forEach(function(el){A.forEach(function(a){var v=el.getAttribute(a);if(v==null)return;var k='data-fa-'+a;
+  if(L==='en'){var f=el.getAttribute(k);if(f==null||(v!==f&&v!==tr(f))){f=v;el.setAttribute(k,f)}var e=tr(f);if(v!==e)el.setAttribute(a,e)}
+  else{var f2=el.getAttribute(k);if(f2!=null){el.setAttribute(a,f2);el.removeAttribute(k)}}})});
+ var de=document.documentElement;
+ if(L==='en'){if(!de.hasAttribute('data-fa-title'))de.setAttribute('data-fa-title',document.title);document.title=tr(de.getAttribute('data-fa-title'));de.lang='en';de.dir='ltr';
+  document.querySelectorAll('[dir=rtl]').forEach(function(el){el.setAttribute('data-was-rtl','1');el.dir='ltr'})}
+ else{if(de.hasAttribute('data-fa-title'))document.title=de.getAttribute('data-fa-title');de.lang='fa';de.dir='rtl';document.querySelectorAll('[data-was-rtl]').forEach(function(el){el.dir='rtl'})}
+ b.textContent=L==='fa'?'🌐 English':'🌐 فارسی';b.setAttribute('aria-label',L==='fa'?'Switch to English':'فارسی');
+}finally{if(mo)mo.takeRecords();busy=false}}
+var b=document.createElement('button');b.id='lang-sw';b.type='button';document.body.appendChild(b);
+b.onclick=function(){L=L==='fa'?'en':'fa';try{localStorage.setItem(K,L)}catch(e){}apply()};
+var q=0;mo=new MutationObserver(function(){if(busy||L!=='en'||q)return;q=1;requestAnimationFrame(function(){q=0;apply()})});
+mo.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:A});
+apply();
+})();
+</script><!--/i18n-->
 </body>
 </html>

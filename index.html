@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex">
+<title>📞 دستیار</title>
+<style>
+body{margin:0;font:17px/1.6 Vazirmatn,Tahoma,sans-serif;background:#0f4d4a;color:#eef6f4;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 20px) 18px 24px;box-sizing:border-box;text-align:center}
+#call{width:150px;height:150px;border-radius:50%;border:0;font-size:58px;background:#1f8a5b;color:#fff;cursor:pointer}
+#call.on{background:#d4483b;animation:p 1.6s infinite}
+@keyframes p{0%{box-shadow:0 0 0 0 rgba(143,208,255,.55)}100%{box-shadow:0 0 0 30px rgba(143,208,255,0)}}
+#st{margin:18px 0 8px;font-weight:700;min-height:1.6em}
+.row{display:flex;gap:10px;justify-content:center;margin-bottom:10px}
+.row button{font:inherit;border-radius:12px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;padding:8px 14px;min-height:44px}
+.row button.on{background:#fff;color:#0f4d4a}
+video{width:min(320px,80vw);border-radius:12px;display:none;margin-bottom:10px}
+#log{max-width:560px;width:100%;text-align:right;font-size:15px;max-height:42vh;overflow:auto}
+#log p{margin:6px 0;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.08)}
+#log p.me{background:rgba(143,208,255,.2)}#log p.tool{background:rgba(31,138,91,.35);font-size:14px}
+</style>
+</head>
+<body>
+<button id="call" aria-label="شروع یا قطع تماس">📞</button>
+<div id="st">بزن تا وصل شیم</div>
+<div class="row"><button id="cam" aria-label="دوربین">📷 دوربین</button></div>
+<video id="v" playsinline muted></video>
+<div id="log"></div>
+<script>
+const $=id=>document.getElementById(id);
+const CFG=window.__CFG||{};const H=new URLSearchParams(location.hash.slice(1));
+if(H.get('u')&&H.get('k')){localStorage.u=H.get('u');localStorage.k=H.get('k');history.replaceState(null,'',location.pathname);}
+const U=CFG.u||localStorage.u,K=CFG.k||localStorage.k;
+const AC=window.AudioContext||window.webkitAudioContext;
+let ws=null,ac=null,play=null,mic=null,cam=null,camT=null,pt=0,srcs=[],on=false,ready=false,meL=null,aiL=null;
+const st=t=>$('st').textContent=t;
+function line(c,t){const p=document.createElement('p');p.className=c;p.textContent=t;$('log').appendChild(p);$('log').scrollTop=1e9;return p}
+function b64(buf){let s='';const b=new Uint8Array(buf);for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s)}
+const WK="class M extends AudioWorkletProcessor{constructor(){super();this.r=sampleRate/16000;this.a=[];this.p=0}process(i){const c=i[0]&&i[0][0];if(!c)return true;for(let n=0;n<c.length;n++){this.p+=1;if(this.p>=this.r){this.p-=this.r;const v=Math.max(-1,Math.min(1,c[n]));this.a.push(v<0?v*32768:v*32767)}}if(this.a.length>=1600){this.port.postMessage(Int16Array.from(this.a).buffer);this.a=[]}return true}}registerProcessor('m',M)";
+const DO={name:'do_task',description:'Run a request on his personal assistant bot: add/move/delete/tick Google Calendar items, show a day or week schedule, journal his thoughts, schedule WhatsApp/LINE/Telegram messages or calls to people, draft a new email (he confirms in Telegram), change bot settings. Returns the bot reply text.',parameters:{type:'OBJECT',properties:{request:{type:'STRING',description:'One clear Persian instruction with exact times, e.g. «فردا ساعت ۱۷:۰۰ باشگاه»، «برنامه‌ی امروز»، «ژورنال کن: ...»، «ساعت ۱۸:۰۰ به مامان تو واتساپ بگو دیر میام»'}},required:['request']}};
+const ASK={name:'ask_claude',description:'Hand a deep question to Claude, his main AI agent who knows his projects (Land Rover/BECM, modeling, DJ, TikTok, trading, the bot). Claude answers in his Telegram in a few minutes. Use when he asks for Claude or for deep work about his projects.',parameters:{type:'OBJECT',properties:{question:{type:'STRING',description:'His question in Persian, complete and self-contained'}},required:['question']}};
+const SYS=j=>`You are the live voice assistant of ${j.name}. Speak Persian (Farsi) like a close, practical friend: short, direct, warm. Now: ${j.now}, Asia/Bangkok.
+About him: ${j.about}
+When he asks you to DO something (calendar, ticking a task, journal, messages or calls to people at a time, a new email, settings, his schedule), call do_task with his request as one clear Persian instruction with exact times, then tell him the result in one short sentence. Never say something is done unless do_task returned it. Use Google Search for current facts (news, prices, weather, places). If he shows the camera, describe or diagnose what you see. You can translate live between Persian, English and Thai when he asks. If he wants Claude, or a deep question about his projects, call ask_claude and tell him the answer will come in Telegram in a few minutes.`;
+async function token(){const r=await fetch(U+'?a=live&k='+encodeURIComponent(K));const j=await r.json();if(!j.token)throw new Error(j.error||'توکن نگرفتم');return j}
+function connect(j,mi){return new Promise((res,rej)=>{
+  const model=j.models&&j.models[mi];if(!model)return rej(new Error('مدل صوتی Gemini پیدا نشد'));
+  ready=false;ws=new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token='+encodeURIComponent(j.token));
+  ws.onopen=()=>ws.send(JSON.stringify({setup:{model,generationConfig:{responseModalities:['AUDIO']},systemInstruction:{parts:[{text:SYS(j)}]},tools:[{googleSearch:{}},{functionDeclarations:[DO,ASK]}],inputAudioTranscription:{},outputAudioTranscription:{}}}));
+  ws.onmessage=async e=>{let m;try{m=JSON.parse(typeof e.data==='string'?e.data:await e.data.text())}catch(x){return}
+    if(m.setupComplete){ready=true;res();return}handle(m)};
+  ws.onclose=async e=>{if(!ready&&on&&j.models[mi+1]){try{const j2=await token();j2.models=j.models;await connect(j2,mi+1);res()}catch(x){rej(x)}return}
+    if(!ready)return rej(new Error('Gemini وصل نشد'+(e.reason?': '+e.reason:'')));if(on){st('قطع شد'+(e.reason?': '+e.reason:''));stop(true)}};
+})}
+async function micOn(){mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([WK],{type:'application/javascript'})));
+  const s=ac.createMediaStreamSource(mic),n=new AudioWorkletNode(ac,'m'),g=ac.createGain();g.gain.value=0;
+  n.port.onmessage=e=>{if(ws&&ws.readyState===1&&ready)ws.send(JSON.stringify({realtimeInput:{audio:{data:b64(e.data),mimeType:'audio/pcm;rate=16000'}}}))};
+  s.connect(n);n.connect(g);g.connect(ac.destination)}
+function playPcm(b,rate){const s=atob(b),n=s.length>>1,buf=play.createBuffer(1,n,rate),f=buf.getChannelData(0);
+  for(let i=0;i<n;i++){let v=s.charCodeAt(2*i)|(s.charCodeAt(2*i+1)<<8);if(v>=32768)v-=65536;f[i]=v/32768}
+  const src=play.createBufferSource();src.buffer=buf;src.connect(play.destination);const t=Math.max(play.currentTime+0.04,pt);src.start(t);pt=t+buf.duration;srcs.push(src);src.onended=()=>{srcs=srcs.filter(x=>x!==src)}}
+function handle(m){const sc=m.serverContent;
+  if(sc){if(sc.interrupted){srcs.forEach(s=>{try{s.stop()}catch(e){}});srcs=[];pt=0}
+    ((sc.modelTurn&&sc.modelTurn.parts)||[]).forEach(p=>{if(p.inlineData&&/audio/.test(p.inlineData.mimeType||''))playPcm(p.inlineData.data,+(((p.inlineData.mimeType||'').match(/rate=(\d+)/)||[])[1]||24000))});
+    if(sc.inputTranscription&&sc.inputTranscription.text){aiL=null;meL=meL||line('me','');meL.textContent+=sc.inputTranscription.text}
+    if(sc.outputTranscription&&sc.outputTranscription.text){meL=null;aiL=aiL||line('ai','');aiL.textContent+=sc.outputTranscription.text}
+    if(sc.turnComplete){meL=null;aiL=null}}
+  if(m.toolCall)(m.toolCall.functionCalls||[]).forEach(async fc=>{st('دارم انجامش میدم…');let r;
+    try{const a=fc.args||{};r=await (await fetch(fc.name==='ask_claude'?U+'?a=claude&k='+encodeURIComponent(K)+'&q='+encodeURIComponent(a.question||''):U+'?k='+encodeURIComponent(K)+'&src=live&text='+encodeURIComponent(a.request||''))).text()}catch(e){r='خطا در ارتباط با ربات: '+e.message}
+    line('tool','🤖 '+r.slice(0,500));if(ws&&ws.readyState===1)ws.send(JSON.stringify({toolResponse:{functionResponses:[{id:fc.id,name:fc.name,response:{result:r}}]}}));st('وصلیم، حرف بزن 🎙')});
+  if(m.goAway)st('گوگل تا یه دقیقه دیگه تماس رو قطع می‌کنه؛ بعدش دوباره بزن.')}
+async function start(){if(!U||!K){st('لینک ناقصه. از ربات بخواه: «تماس با دستیار»');return}
+  on=true;$('call').classList.add('on');st('دارم وصل میشم…');ac=new AC();play=new AC();await ac.resume();await play.resume();pt=0;
+  const j=await token();await connect(j,0);await micOn();st('وصلیم، حرف بزن 🎙')}
+function stop(keep){on=false;ready=false;$('call').classList.remove('on');try{ws&&ws.close()}catch(e){}ws=null;camOff();
+  try{mic&&mic.getTracks().forEach(t=>t.stop())}catch(e){}try{ac&&ac.close()}catch(e){}try{play&&play.close()}catch(e){}mic=ac=play=null;if(!keep)st('قطع کردی')}
+async function camOnOff(){if(cam){camOff();return}if(!on){st('اول تماس رو وصل کن');return}
+  cam=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:640}}});const v=$('v');v.srcObject=cam;v.style.display='block';await v.play();$('cam').classList.add('on');
+  const c=document.createElement('canvas');camT=setInterval(()=>{if(!ws||!ready||!v.videoWidth)return;c.width=640;c.height=Math.round(640*v.videoHeight/v.videoWidth);c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+    ws.send(JSON.stringify({realtimeInput:{video:{data:c.toDataURL('image/jpeg',0.6).split(',')[1],mimeType:'image/jpeg'}}}))},1000)}
+function camOff(){clearInterval(camT);camT=null;try{cam&&cam.getTracks().forEach(t=>t.stop())}catch(e){}cam=null;$('v').style.display='none';$('cam').classList.remove('on')}
+$('call').onclick=()=>{if(on){stop();return}start().catch(e=>{st('نشد: '+e.message);stop(true)})};
+$('cam').onclick=()=>camOnOff().catch(e=>st('دوربین: '+e.message));
+</script>
+</body>
+</html>

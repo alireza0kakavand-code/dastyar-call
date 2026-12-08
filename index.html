@@ -44,7 +44,7 @@ const AC=window.AudioContext||window.webkitAudioContext;
 /* تماس v2: گوش = Whisper فارسی روی ربات، مغز = خود ربات (همون که تو تلگرام جواب میده)، صدا = Gemini فقط برای بلند خوندن جواب */
 const VOICES=['Kore','Puck','Charon','Aoede','Fenrir','Leda','Orus','Zephyr'];let vi=+(localStorage.vi||0)%VOICES.length;
 const CH=5000;
-let on=false,ws=null,ready=false,ac=null,play=null,mic=null,an=null,rec=null,recChunks=[],mt='',busy=false,pt=0,srcs=[],cq=null,timer=null,floor=0.01,cal=[],loud=0,quiet=0,recT0=0,speech=false,lastSay=0,lastAud=0,j0=null;
+let on=false,ws=null,ready=false,ac=null,play=null,mic=null,an=null,rec=null,recChunks=[],mt='',busy=false,pt=0,srcs=[],cq=null,timer=null,floor=0.01,cal=[],loud=0,quiet=0,recT0=0,speech=false,spMs=0,lastSay=0,lastAud=0,j0=null;
 const st=t=>$('st').textContent=t;
 const LISTEN='گوش میدم… حرف بزن 🎙';
 function line(c,t){const p=document.createElement('p');p.className=c;p.textContent=t;$('log').appendChild(p);$('log').scrollTop=1e9;return p}
@@ -73,7 +73,7 @@ async function say(t){t=String(t||'').trim();if(!t||!on)return;lastSay=Date.now(
     ws.send(JSON.stringify({clientContent:{turns:[{role:'user',parts:[{text:'این متن را دقیقاً و فقط همین را بلند بخوان:\n'+t}]}],turnComplete:true}}));lastSay=Date.now()}
   catch(e){line('tool','🔇 صدا وصل نشد؛ جواب رو بالا بخون. ('+e.message+')');lastSay=0}}
 const speaking=()=>(play&&pt>play.currentTime+0.05)||(lastSay>0&&lastAud<lastSay&&Date.now()-lastSay<5000);
-function recStart(){if(!on||!mic)return;recChunks=[];speech=false;loud=0;quiet=0;
+function recStart(){if(!on||!mic)return;recChunks=[];speech=false;spMs=0;loud=0;quiet=0;
   try{rec=new MediaRecorder(mic,mt?{mimeType:mt,audioBitsPerSecond:32000}:{audioBitsPerSecond:32000})}catch(e){rec=new MediaRecorder(mic)}
   rec.ondataavailable=e=>{if(e.data&&e.data.size)recChunks.push(e.data)};rec.start();recT0=Date.now()}
 function recRestart(){const r=rec;rec=null;if(r){r.onstop=()=>recStart();try{r.stop()}catch(e){recStart()}}else recStart()}
@@ -87,7 +87,7 @@ async function micOn(){mic=await navigator.mediaDevices.getUserMedia({audio:{ech
     if(busy||speaking()){if(rec){const x=rec;rec=null;x.onstop=null;try{x.stop()}catch(e){}}return}
     if(!rec){st(LISTEN);recStart();return}
     if(!speech){if(r>thr){if(++loud>=2)speech=true}else{loud=0;floor=floor*0.97+r*0.03;if(Date.now()-recT0>3000)recRestart()}return}
-    if(r>thr*0.7)quiet=0;else{quiet+=50;if(quiet>=1100)recFinish()}
+    if(r>thr*0.7){quiet=0;spMs+=50}else{quiet+=50;if(quiet>=1700){if(spMs<450)recRestart();else recFinish()}}
     if(Date.now()-recT0>28000)recFinish()},50)}
 async function turn(blob){busy=true;st('دارم فکر می‌کنم…');
   try{const ab=await blob.arrayBuffer();if(ab.byteLength<1500){busy=false;return}
